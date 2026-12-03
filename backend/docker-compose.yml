@@ -1,0 +1,53 @@
+# Levantar todo:   docker compose build   y luego   docker compose up
+# (o en un solo paso: docker compose up --build)
+# Swagger: http://localhost:8081/swagger-ui.html  (auth)
+#          http://localhost:8082/swagger-ui.html  (mediciones)
+#          http://localhost:8083/swagger-ui.html  (alertas)
+
+x-jwt: &jwt
+  # Mismo secreto en los 3 servicios (mínimo 32 caracteres). Cámbialo en .env para producción.
+  JWT_SECRET: ${JWT_SECRET:-clorocheck-secreto-de-desarrollo-cambiar-en-produccion}
+  INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-solo-desarrollo-cambiar-llave-interna-123456}
+
+services:
+  auth-service:
+    build: ./auth-service
+    container_name: clorocheck-auth
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      <<: *jwt
+    volumes:
+      - auth-data:/app/data
+    restart: unless-stopped
+
+  alerta-service:
+    build: ./alerta-service
+    container_name: clorocheck-alerta
+    ports:
+      - "127.0.0.1:8083:8083"
+    environment:
+      <<: *jwt
+    volumes:
+      - alerta-data:/app/data
+    restart: unless-stopped
+
+  medicion-service:
+    build: ./medicion-service
+    container_name: clorocheck-medicion
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      <<: *jwt
+      # Dentro de la red de Docker se llama al otro servicio por su nombre
+      ALERTA_URL: http://alerta-service:8083
+    depends_on:
+      - alerta-service
+    volumes:
+      - medicion-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  auth-data:
+  medicion-data:
+  alerta-data:
