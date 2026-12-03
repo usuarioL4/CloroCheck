@@ -1,25 +1,28 @@
 package com.example.myapplication.data.repository
 
 
-import com.example.myapplication.data.local.MedicionDao
-import com.example.myapplication.data.local.MedicionEntity
-import kotlinx.coroutines.flow.Flow
+import com.example.myapplication.data.remote.ActualizarAccionMedicionRequest
+import com.example.myapplication.data.remote.MedicionApiService
+import com.example.myapplication.data.remote.MedicionRequest
+import com.example.myapplication.data.remote.MedicionResponse
 
 class MedicionRepository(
-    private val dao: MedicionDao
+    private val api: MedicionApiService
 ) {
-    fun observarTodas(): Flow<List<MedicionEntity>> =
-        dao.observarTodas()
+    suspend fun listar(): List<MedicionResponse> =
+        api.listar()
 
-    suspend fun buscarPorId(id: Long): MedicionEntity? =
-        dao.buscarPorId(id)
+    suspend fun buscarPorId(id: Long): MedicionResponse =
+        api.buscarPorId(id)
 
-    suspend fun insertar(medicion: MedicionEntity): Long =
-        dao.insertar(medicion)
+    suspend fun insertar(medicion: MedicionRequest): MedicionResponse =
+        api.registrar(medicion)
+    suspend fun actualizar(id: Long, medicion: MedicionRequest): MedicionResponse =
+        api.actualizar(id, medicion)
 
-    suspend fun actualizarAccion(id: Long, accion: String) =
-        dao.actualizarAccion(id, accion)
+    suspend fun actualizarAccion(id: Long, accion: ActualizarAccionMedicionRequest) =
+        api.actualizarAccion(id, accion)
     suspend fun eliminarPorId(id: Long) {
-        dao.eliminarPorId(id)
+        api.eliminarPorId(id)
     }
 }

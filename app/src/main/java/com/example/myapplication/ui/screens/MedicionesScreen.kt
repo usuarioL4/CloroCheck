@@ -12,15 +12,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.data.local.MedicionEntity
 import com.example.myapplication.model.EstadoCloro
 import com.example.myapplication.ui.components.MedicionCard
 import androidx.compose.foundation.layout.FlowRow
+import com.example.myapplication.data.remote.MedicionResponse
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MedicionesScreen(
-    mediciones: List<MedicionEntity>,
+    mediciones: List<MedicionResponse>,
     onRegistrar: () -> Unit,
     onVerDetalle: (Long) -> Unit,
     onVolver: () -> Unit
@@ -34,7 +34,7 @@ fun MedicionesScreen(
             medicion.granja.contains(granja, ignoreCase = true)
         val coincidePunto =
             medicion.punto.contains(punto, ignoreCase = true)
-        val estado = EstadoCloro.desdeNivel(medicion.nivel)
+        val estado = medicion.estado
 
         val coincideEstado = when (estadoSeleccionado) {
             "Normal" -> estado == EstadoCloro.NORMAL

@@ -16,14 +16,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.data.local.AlertaEntity
+import com.example.myapplication.data.remote.AlertaResponse
+import com.example.myapplication.data.remote.ActualizarAccionAlertaRequest
 import com.example.myapplication.model.EstadoCloro
 import com.example.myapplication.ui.viewmodel.MedicionViewModel
 import java.text.SimpleDateFormat
@@ -33,7 +34,7 @@ import java.util.Locale
 @Composable
 fun AlertasScreen(viewModel: MedicionViewModel) {
 
-    val alertas by viewModel.alertasAbiertas.collectAsState()
+    val alertas by viewModel.alertasAbiertas.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -66,7 +67,7 @@ fun AlertasScreen(viewModel: MedicionViewModel) {
 
 @Composable
 private fun AlertaCard(
-    alerta: AlertaEntity,
+    alerta: AlertaResponse,
     viewModel: MedicionViewModel
 ) {
     val fecha = SimpleDateFormat(
@@ -109,7 +110,7 @@ private fun AlertaCard(
                 onClick = {
                     viewModel.guardarAccionAlerta(
                         alerta.id,
-                        accion
+                        ActualizarAccionAlertaRequest(accionCorrectiva = accion)
                     )
                 },
                 modifier = Modifier.fillMaxWidth()

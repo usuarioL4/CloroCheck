@@ -5,12 +5,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.data.local.MedicionEntity
+import com.example.myapplication.data.remote.MedicionResponse
 import com.example.myapplication.model.EstadoCloro
 
 @Composable
 fun MedicionCard(
-    medicion: MedicionEntity,
+    medicion: MedicionResponse,
     onVerDetalle: () -> Unit
 ) {
 
@@ -29,7 +29,7 @@ fun MedicionCard(
             )
             Text("Punto: ${medicion.punto}")
             Text("Nivel: ${medicion.nivel} mg/L")
-            val estado = EstadoCloro.desdeNivel(medicion.nivel)
+            val estado = medicion.estado
 
             Text(
                 text = "Estado: ${estado?.name ?: "Sin clasificar"}",
