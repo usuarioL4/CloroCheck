@@ -7,7 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.data.local.MedicionEntity
+import com.example.myapplication.data.remote.MedicionResponse
 import com.example.myapplication.model.EstadoCloro
 import java.util.Locale
 
@@ -15,21 +15,21 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InicioScreen(
-    mediciones: List<MedicionEntity>,
+    mediciones: List<MedicionResponse>,
     totalAlertasAbiertas: Int,
     onVerMediciones: () -> Unit,
     onRegistrar: () -> Unit
 ) {
     val normales = mediciones.count {
-        EstadoCloro.desdeNivel(it.nivel) == EstadoCloro.NORMAL
+        it.estado == EstadoCloro.NORMAL
     }
 
     val advertencias = mediciones.count {
-        EstadoCloro.desdeNivel(it.nivel) == EstadoCloro.ADVERTENCIA
+        it.estado == EstadoCloro.ADVERTENCIA
     }
 
     val criticas = mediciones.count {
-        EstadoCloro.desdeNivel(it.nivel) == EstadoCloro.CRITICO
+        it.estado == EstadoCloro.CRITICO
     }
 
     val promedio = if (mediciones.isNotEmpty()) {

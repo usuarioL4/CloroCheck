@@ -1,29 +1,33 @@
 package com.example.myapplication.data.repository
 
-import com.example.myapplication.data.local.AlertaDao
-import com.example.myapplication.data.local.AlertaEntity
-import kotlinx.coroutines.flow.Flow
+import com.example.myapplication.data.remote.ActualizarAccionAlertaRequest
+import com.example.myapplication.data.remote.AlertaApiService
+import com.example.myapplication.data.remote.AlertaRequest
+import com.example.myapplication.data.remote.AlertaResponse
 
 class AlertaRepository(
-    private val dao: AlertaDao
+    private val api: AlertaApiService
 ) {
-    suspend fun insertar(alerta: AlertaEntity): Long =
-        dao.insertar(alerta)
+    suspend fun insertar(alerta: AlertaRequest): AlertaResponse =
+       api.registrar(alerta)
 
-    suspend fun actualizarAccion(id: Long, accion: String) {
-        dao.actualizarAccion(id, accion)
+    suspend fun actualizarAccion(id: Long, accion: ActualizarAccionAlertaRequest) {
+        api.actualizarAccion(id, accion)
     }
 
-    fun observarTodas(): Flow<List<AlertaEntity>> =
-        dao.observarTodas()
+    suspend fun listar(): List<AlertaResponse> =
+        api.listar()
 
-    fun observarAbiertas(): Flow<List<AlertaEntity>> =
-        dao.observarAbiertas()
+    suspend fun listarAbiertas(): List<AlertaResponse> =
+        api.listarAbiertas()
 
-    suspend fun cerrarAlerta(id: Long, fecha: Long) {
-        dao.cerrarAlerta(id, fecha)
+    suspend fun cerrarAlerta(id: Long) {
+        api.cerrarAlerta(id)
     }
     suspend fun eliminarPorMedicionId(medicionId: Long) {
-        dao.eliminarPorMedicionId(medicionId)
+        api.eliminarPorMedicionId(medicionId)
+    }
+    suspend fun eliminarPorId(id: Long){
+        api.eliminarPorId(id)
     }
 }

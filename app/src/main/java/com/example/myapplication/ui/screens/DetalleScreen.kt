@@ -7,7 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.data.local.MedicionEntity
+import com.example.myapplication.data.remote.ActualizarAccionMedicionRequest
+import com.example.myapplication.data.remote.MedicionResponse
 import com.example.myapplication.model.EstadoCloro
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -16,8 +17,8 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetalleScreen(
-    medicion: MedicionEntity,
-    onGuardarAccion: (String) -> Unit,
+    medicion: MedicionResponse,
+    onGuardarAccion: (String) -> Unit ,
     onVolver: () -> Unit,
     onEliminar: () -> Unit
 ) {
@@ -64,7 +65,7 @@ fun DetalleScreen(
             Text("Punto: ${medicion.punto}")
             Text("Nivel: ${medicion.nivel} mg/L")
             Text("Fecha: $fecha")
-            val estado = EstadoCloro.desdeNivel(medicion.nivel)
+            val estado = medicion.estado
 
             Text(
                 text = "Estado: ${estado?.name ?: "Sin clasificar"}",
@@ -95,7 +96,7 @@ fun DetalleScreen(
             )
 
             Button(
-                onClick = { onGuardarAccion(accion) },
+                onClick = { onGuardarAccion(accion)},
                 modifier = Modifier.fillMaxWidth(),
                 enabled = accion.isNotBlank()
             ) {
