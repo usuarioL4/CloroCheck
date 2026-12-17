@@ -4,7 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.clorocheck.app.data.local.Sesion
-import com.clorocheck.app.data.remote.errorApi
+import com.clorocheck.app.data.remote.*
+import com.clorocheck.app.model.Rol
 import com.clorocheck.app.data.repository.AuthRepository
 import com.clorocheck.app.validation.Validadores
 import kotlinx.coroutines.CancellationException
@@ -36,6 +37,10 @@ data class CuentaFormState(
     val errorGeneral: String? = null,
     val cargando: Boolean = false
 )
+
+data class GestionState(val nombre: String = "", val email: String = "", val password: String = "", val codigo: String = "",
+    val errores: Map<String, String> = emptyMap(), val mensaje: String? = null, val ocupado: Boolean = false,
+    val usuarios: List<UsuarioResponse> = emptyList(), val codigoEmitido: String? = null)
 
 /** Sesión + formularios de login y registro. Las reglas viven en [Validadores], no en la pantalla. */
 class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
@@ -145,7 +150,66 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
         }
     }
 
+    private val _gestion = MutableStateFlow(GestionState())
+    val gestion = _gestion.asStateFlow()
+    private var gestionJob: kotlinx.coroutines.Job? = null
+    fun prepararGestion(perfil: Boolean = false) {
+        gestionJob?.cancel(); gestionJob = null
+        val s = _sesion.value
+        _gestion.value = if (perfil && s != null) GestionState(nombre = s.nombre, email = s.email) else GestionState()
+    }
+    fun campoGestion(campo: String, valor: String) = _gestion.update { e ->
+        val actual = when (campo) {
+            "nombre" -> e.copy(nombre = valor)
+            "email" -> e.copy(email = valor)
+            "password" -> e.copy(password = valor)
+            else -> e.copy(codigo = valor)
+        }
+        actual.copy(errores = actual.errores - campo, mensaje = null)
+    }
+    fun actualizarPerfil() {
+        val f = _gestion.value
+        val errores = listOf("nombre" to Validadores.nombre(f.nombre), "email" to Validadores.email(f.email),
+            "password" to Validadores.passwordLogin(f.password)).mapNotNull { (k,v) -> v?.let { k to it } }.toMap()
+        if (errores.isNotEmpty()) { _gestion.update { it.copy(errores = errores) }; return }
+        gestionar {
+            _sesion.value = repository.actualizarPerfil(f.nombre.trim(), f.email.trim(), f.password)
+            _gestion.update { it.copy(password = "", mensaje = "Perfil actualizado") }
+        }
+    }
+    fun recuperar() {
+        val f = _gestion.value
+        val errores = listOf("email" to Validadores.email(f.email), "password" to Validadores.password(f.password),
+            "codigo" to (if (f.codigo.isBlank()) "Ingresa el código" else null)).mapNotNull { (k,v) -> v?.let { k to it } }.toMap()
+        if (errores.isNotEmpty()) { _gestion.update { it.copy(errores = errores) }; return }
+        gestionar {
+            repository.recuperar(f.email.trim(), f.codigo.trim(), f.password)
+            _gestion.value = GestionState(mensaje = "Contraseña actualizada. Vuelve al inicio de sesión.", ocupado = true)
+        }
+    }
+    fun listarUsuarios() = gestionar { val lista = repository.usuarios(); _gestion.update { it.copy(usuarios = lista) } }
+    fun cambiarRol(id: Long, rol: Rol) = gestionar {
+        val actualizado = repository.cambiarRol(id, rol)
+        _gestion.update { e -> e.copy(usuarios = e.usuarios.map { if (it.id == id) actualizado else it }, mensaje = "Rol actualizado; el usuario debe volver a iniciar sesión") }
+    }
+    fun emitirCodigo(id: Long) = gestionar {
+        val codigo = repository.emitirCodigo(id)
+        _gestion.update { it.copy(codigoEmitido = codigo.codigo, mensaje = "Código válido durante 15 minutos. Entrega solo tras verificar identidad.") }
+    }
+    private fun gestionar(operacion: suspend () -> Unit) {
+        if (gestionJob?.isActive == true) return
+        gestionJob = viewModelScope.launch {
+            _gestion.update { it.copy(ocupado = true, mensaje = null, codigoEmitido = null) }
+            try { operacion() }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                val api = (e as? HttpException)?.errorApi()
+                _gestion.update { it.copy(mensaje = api?.mensaje ?: if (e is IOException) "No se pudo conectar" else e.message ?: "Error", errores = api?.detalles.orEmpty()) }
+            } finally { _gestion.update { it.copy(ocupado = false) } }
+        }
+    }
     fun cerrarSesion() {
+        prepararGestion()
         repository.cerrarSesion()
         _sesion.value = null
     }

@@ -34,7 +34,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun AlertasScreen(viewModel: MedicionViewModel) {
+fun AlertasScreen(viewModel: MedicionViewModel, puedeEscribir: Boolean = true, puedeCerrar: Boolean = true) {
 
     val alertas by viewModel.alertasAbiertas.collectAsStateWithLifecycle()
 
@@ -60,6 +60,7 @@ fun AlertasScreen(viewModel: MedicionViewModel) {
                     AlertaCard(
                         alerta = alerta,
                         viewModel = viewModel,
+                        puedeEscribir = puedeEscribir, puedeCerrar = puedeCerrar,
                         modifier = Modifier.animateItem()
                     )
                 }
@@ -72,7 +73,9 @@ fun AlertasScreen(viewModel: MedicionViewModel) {
 private fun AlertaCard(
     alerta: AlertaResponse,
     viewModel: MedicionViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    puedeEscribir: Boolean,
+    puedeCerrar: Boolean
 ) {
     val clave = "alerta-${alerta.id}"
     val errores by viewModel.erroresAccion.collectAsStateWithLifecycle()
@@ -107,6 +110,7 @@ private fun AlertaCard(
 
             CampoFormulario(
                 value = accion,
+                enabled = puedeEscribir,
                 onValueChange = {
                     accion = it
                     viewModel.limpiarErrorAccion(clave)
@@ -120,11 +124,12 @@ private fun AlertaCard(
 
             Button(
                 onClick = { viewModel.guardarAccionAlerta(alerta.id, accion) },
+                enabled = puedeEscribir,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Guardar acción")
             }
-            OutlinedButton(
+            if (puedeCerrar) OutlinedButton(
                 onClick = {
                     viewModel.cerrarAlerta(alerta.id)
                 },

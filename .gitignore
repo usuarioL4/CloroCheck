@@ -16,9 +16,7 @@ local.properties
 
 # Android build/signing outputs and secrets
 **/build/
-*.jks
-*.keystore
-key.properties
+# (el .jks y keystore.properties se versionan a propósito: lo exige la pauta del EFT)
 
 # Backend
 backend/**/target/

@@ -27,7 +27,7 @@ class AuthRepositoryTest {
         coEvery { api.login(LoginRequest("ana@granja.cl", "clave")) } returns respuesta
         val repository = AuthRepository(api, store)
         val sesion = repository.login("ana@granja.cl", "clave")
-        assertEquals(Sesion("token-prueba", "Ana", "ana@granja.cl"), sesion)
+        assertEquals(Sesion("token-prueba", "Ana", "ana@granja.cl", 4), sesion)
         verify(exactly = 1) { store.guardar(sesion) }
         coVerify(exactly = 1) { api.login(LoginRequest("ana@granja.cl", "clave")) }
     }

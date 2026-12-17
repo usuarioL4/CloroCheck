@@ -1,6 +1,73 @@
 # CloroCheck
 
+**Nombre de la app:** CloroCheck — Medición de cloro en línea
+**Asignatura:** DSY1105 Desarrollo de Aplicaciones Móviles · Evaluación Final Transversal · Duoc UC
+
+## Integrantes
+
+| Nombre completo | Rol / aportes |
+|---|---|
+| **[COMPLETAR: nombre y apellidos]** | Único integrante: app Android, microservicios, pruebas, firma del APK y documentación |
+
+- Repositorio GitHub: **[COMPLETAR: URL del repositorio público]**
+- Tablero Trello: **[COMPLETAR: URL del tablero]**
+
 App Android (Kotlin + Jetpack Compose) para registrar mediciones de cloro y gestionar alertas, con un backend de microservicios Spring Boot (Java 21, Maven, JWT, Swagger, H2) que se levanta con Docker Compose.
+
+## Funcionalidades
+
+- Registro de usuarios, inicio de sesión (JWT), recuperación de contraseña con código temporal y edición de perfil.
+- **4 roles** con privilegios distintos: ADMINISTRADOR, SUPERVISOR, OPERADOR y CONSULTOR (verificados en el backend con Spring Security y reflejados en la interfaz).
+- CRUD de mediciones de cloro contra los microservicios; el backend clasifica el estado (NORMAL / ADVERTENCIA / CRITICO) y genera alertas.
+- Alertas con acción correctiva, cierre manual (SUPERVISOR/ADMINISTRADOR) y cierre automático al normalizarse el nivel.
+- **Borradores locales (SQLite)**: CRUD sin conexión por usuario y envío posterior al servidor.
+- **Recursos nativos (2):** cámara (foto de la acción correctiva, vía `FileProvider`) y notificaciones locales de alerta; el JWT se guarda cifrado con Android Keystore.
+- **API externa (Open-Meteo):** tarjeta de clima en el panel de inicio con una recomendación de medición según la temperatura.
+- Formularios con validación por campo (borde, texto de apoyo e ícono), animaciones de navegación y de componentes.
+- Arquitectura MVVM, estado desacoplado con `StateFlow`, repositorios con interfaces (`FuenteMediciones`, `FuenteBorradores`, `FuenteClima`).
+
+## Endpoints usados
+
+### Propios (microservicios Spring Boot, ver detalle más abajo)
+
+| Servicio | Puerto | Endpoints principales |
+|---|---|---|
+| auth-service | 8081 | `POST /api/v1/auth/register`, `POST /login`, `GET /me`, `PUT /perfil`, `POST /reset-password`, `GET /usuarios`, `PATCH /usuarios/{id}/rol`, `POST /usuarios/{id}/codigo` |
+| medicion-service | 8082 | `GET/POST /api/v1/mediciones`, `GET/PUT/DELETE /{id}`, `PATCH /{id}/accion`, `POST/GET /{id}/foto` |
+| alerta-service | 8083 | `GET /api/v1/alertas`, `GET /abiertas`, `GET /{id}`, `PATCH /{id}/accion`, `PATCH /{id}/cerrar`, `DELETE /{id}` |
+
+### Externo (consumido con Retrofit)
+
+| API | Endpoint | Uso |
+|---|---|---|
+| [Open-Meteo](https://open-meteo.com/en/docs) (pública, sin API key) | `GET https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..&current=temperature_2m,relative_humidity_2m,wind_speed_10m` | Temperatura, humedad y viento en el panel de inicio. Usa un cliente OkHttp **separado**: el JWT propio nunca se envía a terceros. |
+
+Código: `data/remote/ClimaApiService.kt`, `ClimaRepository.kt`, `ClimaViewModel.kt`. La ubicación de referencia está en `ClimaViewModel` (`LATITUD_PREDETERMINADA` / `LONGITUD_PREDETERMINADA`).
+
+## APK firmado y keystore
+
+| Elemento | Ubicación |
+|---|---|
+| APK firmado (release) | `apk/clorocheck-release.apk` |
+| Keystore `.jks` | `keystore/clorocheck-release.jks` (alias `clorocheck`) |
+| Credenciales de firma | `keystore.properties` (raíz) — se versiona a propósito porque lo exige la pauta; clave solo para este proyecto académico |
+| Configuración de firma | `app/build.gradle.kts` → `signingConfigs { release }` |
+
+Generar el APK:
+
+```bash
+./gradlew :app:assembleRelease
+# salida: app/build/outputs/apk/release/app-release.apk
+copy app\build\outputs\apk\release\app-release.apk apk\clorocheck-release.apk    # Windows
+```
+
+Verificar la firma: `apksigner verify --print-certs apk/clorocheck-release.apk` (herramienta de Android SDK build-tools).
+En el release el tráfico HTTP en claro solo se permite hacia `10.0.2.2`, `localhost` y `127.0.0.1` (`res/xml/network_security_config.xml`); la API externa usa HTTPS.
+
+## Código fuente
+
+- App móvil: carpeta `app/`
+- Microservicios: carpeta `backend/` (`auth-service`, `medicion-service`, `alerta-service`)
 
 ## Estructura
 
@@ -56,7 +123,7 @@ cd backend/medicion-service && mvn spring-boot:run
 
 ### Endpoints
 
-**auth-service** (públicos salvo `/me`): `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`.
+**auth-service**: registro y login públicos, `GET /api/v1/auth/me`, `PUT /api/v1/auth/perfil`, `POST /api/v1/auth/reset-password` (público con código temporal), `GET /api/v1/auth/usuarios`, `PATCH /api/v1/auth/usuarios/{id}/rol`, `POST /api/v1/auth/usuarios/{id}/codigo` (administrador).
 
 **medicion-service** (JWT): `GET /api/v1/mediciones`, `GET /{id}`, `POST`, `PUT /{id}`, `PATCH /{id}/accion`, `DELETE /{id}`, `POST /{id}/foto` (multipart), `GET /{id}/foto`. Todos los registros pertenecen al usuario autenticado.
 
@@ -80,12 +147,17 @@ Abrir con Android Studio y ejecutar en un emulador (`10.0.2.2` apunta al PC; par
 - **Animaciones**: transiciones entre pantallas, entrada de login/registro, aparición del mensaje de error, contadores del panel, cambio de color del estado, movimiento de listas y tarjetas.
 - **Notificación**: al registrar una medición que genere una alerta nueva se muestra una notificación local.
 
-### Pruebas
+### Pruebas y cobertura
 
 ```bash
-./gradlew :app:testDebugUnitTest            # EstadoCloroTest, ValidadoresTest
-cd backend/medicion-service && mvn test      # clasificación de estado
+./gradlew :app:testDebugUnitTest         # JUnit + MockK + coroutines-test
+./gradlew :app:jacocoLogicaReport        # reporte HTML: app/build/reports/jacoco/jacocoLogicaReport/html/index.html
+./gradlew :app:jacocoLogicaVerificar     # falla si la cobertura de líneas de la lógica es menor a 80 %
+cd backend/medicion-service && mvn test  # idem en alerta-service y auth-service
 ```
+
+La cobertura se mide sobre la **lógica** (ViewModels, repositorios, validaciones y modelo), que es donde la pauta pide las pruebas. Quedan fuera la UI Compose, el tema, la navegación y las clases que dependen del framework Android (`SesionStore`, `BorradorDb`, notificaciones).
+**Cobertura medida: [COMPLETAR con el % del reporte JaCoCo]**
 
 ## Cambios adicionales (corrección de retroalimentación)
 
@@ -95,10 +167,13 @@ cd backend/medicion-service && mvn test      # clasificación de estado
 - La consola H2 se deshabilitó por defecto, se eliminó la configuración local del SDK y la restricción del JDK 25; Android Studio usará su JDK configurado.
 - Ver detalles y advertencias de migración en `backend/README_CORRECCIONES.md`.
 
-## Pendiente
+## Avance EFT
 
-- La pauta final también solicita una API externa distinta de los microservicios propios.
-- Cobertura verificada del 80 %, APK firmado y evidencias de GitHub/Trello.
-- Para producción: HTTPS y un `JWT_SECRET` propio.
+Consulta [GUIA_EFT.md](GUIA_EFT.md) para la configuración de administrador, la explicación de MVVM, persistencia, roles, recuperación, pruebas y pasos de demostración. El registro público crea OPERADOR. La base local SQLite guarda borradores por usuario.
 
-> Los rangos de cloro deben validarse contra los requisitos aplicables antes de uso real.
+## Evidencia de trabajo colaborativo
+
+- Historial de commits: **[COMPLETAR: URL de /commits]** (commits por persona).
+- Planificación en Trello: **[COMPLETAR: URL]** (tarjetas por funcionalidad).
+
+> Los rangos de cloro deben validarse contra los requisitos aplicables antes de uso real. Para producción: HTTPS y un `JWT_SECRET` propio.

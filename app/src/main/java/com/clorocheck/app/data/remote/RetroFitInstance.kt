@@ -29,7 +29,7 @@ object RetroFitInstance {
         .readTimeout(15, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             val ruta = chain.request().url.encodedPath
-            val endpointPublico = ruta.endsWith("/auth/login") || ruta.endsWith("/auth/register")
+            val endpointPublico = ruta.endsWith("/auth/login") || ruta.endsWith("/auth/register") || ruta.endsWith("/auth/reset-password")
             val token = if (endpointPublico) null else tokenProvider()
             val request = if (token != null) {
                 chain.request().newBuilder().header("Authorization", "Bearer $token").build()
@@ -37,7 +37,7 @@ object RetroFitInstance {
                 chain.request()
             }
             val response = chain.proceed(request)
-            if (response.code == 401 && token != null) onSesionExpirada()
+            if (response.code == 401 && token != null && tokenProvider() == token) onSesionExpirada()
             response
         }
         .build()
@@ -47,6 +47,21 @@ object RetroFitInstance {
         .client(client)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
+
+    /** Cliente aparte para la API externa: NUNCA envía el JWT propio a un tercero. */
+    private val clienteExterno = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    val climaApi: ClimaApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://api.open-meteo.com/")
+            .client(clienteExterno)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ClimaApiService::class.java)
+    }
 
     val authApi: AuthApiService by lazy { retrofit(8081).create(AuthApiService::class.java) }
     val medicionApi: MedicionApiService by lazy { retrofit(8082).create(MedicionApiService::class.java) }

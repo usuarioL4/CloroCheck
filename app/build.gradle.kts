@@ -1,6 +1,15 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    jacoco
+}
+
+// Firma del APK: los datos viven en keystore.properties (raíz del proyecto).
+val keystoreProps = Properties().apply {
+    val archivo = rootProject.file("keystore.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
 }
 
 android {
@@ -19,11 +28,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (keystoreProps.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             enableUnitTestCoverage = true
         }
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -65,4 +86,63 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+// ---------------------------------------------------------------------------
+// Cobertura (JaCoCo) de la LÓGICA: ViewModels, repositorios, validaciones y modelo.
+// Quedan fuera la UI Compose, el tema, la navegación y las clases que dependen de Android
+// (SesionStore, BorradorDb, notificaciones), que no se prueban con tests unitarios JVM.
+//   ./gradlew :app:jacocoLogicaReport      -> app/build/reports/jacoco/jacocoLogicaReport/html/index.html
+//   ./gradlew :app:jacocoLogicaVerificar   -> falla si la cobertura de líneas es < 80 %
+// ---------------------------------------------------------------------------
+jacoco { toolVersion = "0.8.13" }
+
+val patronesLogica = listOf(
+    "**/ui/viewmodel/**",
+    "**/data/repository/**",
+    "**/validation/**",
+    "**/model/**"
+)
+
+val clasesLogica = files(
+    fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) { include(patronesLogica) },
+    fileTree(layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug")) { include(patronesLogica) },
+    fileTree(layout.buildDirectory.dir("intermediates/javac/debug")) { include(patronesLogica) }
+)
+
+val datosEjecucion = files(
+    fileTree(layout.buildDirectory) {
+        include("outputs/unit_test_code_coverage/**/*.exec", "jacoco/*.exec")
+    }
+)
+
+tasks.register<JacocoReport>("jacocoLogicaReport") {
+    group = "verification"
+    description = "Reporte de cobertura de la lógica (ViewModel, repository, validation, model)."
+    dependsOn("testDebugUnitTest")
+    classDirectories.setFrom(clasesLogica)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(datosEjecucion)
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+    }
+}
+
+tasks.register<JacocoCoverageVerification>("jacocoLogicaVerificar") {
+    group = "verification"
+    description = "Falla si la cobertura de líneas de la lógica es menor a 80 %."
+    dependsOn("testDebugUnitTest")
+    classDirectories.setFrom(clasesLogica)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(datosEjecucion)
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.80".toBigDecimal()
+            }
+        }
+    }
 }

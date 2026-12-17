@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.clorocheck.app.data.remote.MedicionResponse
 import com.clorocheck.app.model.EstadoCloro
+import com.clorocheck.app.ui.viewmodel.ClimaState
 import java.util.Locale
 
 
@@ -22,7 +23,13 @@ fun InicioScreen(
     mediciones: List<MedicionResponse>,
     totalAlertasAbiertas: Int,
     onVerMediciones: () -> Unit,
-    onRegistrar: () -> Unit
+    onRegistrar: () -> Unit,
+    puedeRegistrar: Boolean = true,
+    onBorradores: () -> Unit = {},
+    onPerfil: () -> Unit = {},
+    rol: String = "",
+    clima: ClimaState = ClimaState(),
+    onActualizarClima: () -> Unit = {}
 ) {
     val normales = mediciones.count {
         it.estado == EstadoCloro.NORMAL
@@ -120,6 +127,23 @@ fun InicioScreen(
                 }
             }
 
+            Card(Modifier.fillMaxWidth().animateContentSize()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Clima en la faena (Open-Meteo)", style = MaterialTheme.typography.titleMedium)
+                    when {
+                        clima.cargando -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        clima.clima != null -> {
+                            Text(String.format(Locale.getDefault(), "Temperatura: %.1f °C", clima.clima.temperaturaC))
+                            Text("Humedad: ${clima.clima.humedadPct} %")
+                            Text(String.format(Locale.getDefault(), "Viento: %.1f km/h", clima.clima.vientoKmh))
+                            Text(clima.clima.recomendacion(), style = MaterialTheme.typography.bodySmall)
+                        }
+                        else -> Text(clima.error ?: "Sin datos de clima", color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = onActualizarClima, enabled = !clima.cargando) { Text("Actualizar clima") }
+                }
+            }
+
             Spacer(Modifier.height(4.dp))
 
             Button(
@@ -129,7 +153,10 @@ fun InicioScreen(
                 Text("Ver historial")
             }
 
-            OutlinedButton(
+            if (rol.isNotBlank()) Text("Rol: $rol")
+            OutlinedButton(onClick = onPerfil, modifier = Modifier.fillMaxWidth()) { Text("Mi perfil") }
+            if (puedeRegistrar) OutlinedButton(onClick = onBorradores, modifier = Modifier.fillMaxWidth()) { Text("Borradores locales") }
+            if (puedeRegistrar) OutlinedButton(
                 onClick = onRegistrar,
                 modifier = Modifier.fillMaxWidth()
             ) {

@@ -28,7 +28,8 @@ fun LoginScreen(
     onEmail: (String) -> Unit,
     onPassword: (String) -> Unit,
     onIngresar: () -> Unit,
-    onCrearCuenta: () -> Unit
+    onCrearCuenta: () -> Unit,
+    onRecuperar: () -> Unit = {}
 ) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
@@ -105,6 +106,7 @@ fun LoginScreen(
                     }
                 }
 
+                TextButton(onClick = onRecuperar, enabled = !form.cargando) { Text("Olvidé mi contraseña") }
                 TextButton(onClick = onCrearCuenta, enabled = !form.cargando) {
                     Text("¿No tienes cuenta? Crear cuenta")
                 }
