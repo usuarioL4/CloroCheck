@@ -116,4 +116,20 @@ class MedicionViewModelTest {
         assertTrue(vm.mediciones.value.isEmpty())
         coVerify(exactly = 1) { mediciones.eliminarPorId(11) }
     }
+    @Test fun editarMedicionUsaPutYConservaAccion() = runTest(main.dispatcher) {
+        val original = muestra.copy(accionCorrectiva = "Revisión realizada")
+        coEvery { mediciones.buscarPorId(11) } returns original
+        coEvery { mediciones.actualizar(11, any()) } returns original.copy(nivel = 4.0)
+        coEvery { mediciones.listar() } returns listOf(original.copy(nivel = 4.0))
+        coEvery { alertas.listarAbiertas() } returns emptyList()
+        val vm = MedicionViewModel(mediciones, alertas)
+        vm.prepararEdicion(original)
+        vm.onNivel("4")
+        var exito = false
+        vm.guardarEdicion(11) { exito = true }
+        advanceUntilIdle()
+        assertTrue(exito)
+        coVerify(exactly = 1) { mediciones.actualizar(11, match { it.nivel == 4.0 && it.accionCorrectiva == "Revisión realizada" }) }
+        coVerify(exactly = 0) { mediciones.insertar(any()) }
+    }
 }
