@@ -3,13 +3,11 @@ package com.clorocheck.app.ui.viewmodel
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
-import android.content.ContentResolver
-import android.net.Uri
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.clorocheck.app.data.remote.*
 import com.clorocheck.app.data.repository.AlertaRepository
-import com.clorocheck.app.data.repository.MedicionRepository
+import com.clorocheck.app.data.repository.FuenteMediciones
 import com.clorocheck.app.validation.Validadores
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -33,7 +31,7 @@ data class RegistroFormState(
 )
 
 class MedicionViewModel(
-    private val repository: MedicionRepository,
+    private val repository: FuenteMediciones,
     private val alertaRepository: AlertaRepository
 ) : ViewModel() {
 
@@ -86,12 +84,22 @@ class MedicionViewModel(
         actualizarAlertas()
     }
 
+    fun refrescarTrasBorrador() = ejecutarOperacion {
+        val idsAntes = _alertasAbiertas.value.map { it.id }.toSet()
+        refrescarSinConfundirResultado()
+        _alertasAbiertas.value.filter { it.id !in idsAntes }.forEach { _nuevasAlertas.tryEmit(it) }
+    }
+
     fun cargarMediciones() = ejecutarOperacion {
         actualizarMediciones()
     }
 
     /** Al cerrar sesión se borran los datos del usuario anterior. */
+    private var operacionActual: kotlinx.coroutines.Job? = null
     fun limpiar() {
+        operacionActual?.cancel()
+        operacionActual = null
+        _cargando.value = false
         _mediciones.value = emptyList()
         _alertasAbiertas.value = emptyList()
         _registro.value = RegistroFormState()
@@ -104,7 +112,14 @@ class MedicionViewModel(
     fun onPunto(v: String) = _registro.update { it.copy(punto = v, errorPunto = null) }
     fun onNivel(v: String) = _registro.update { it.copy(nivel = v, errorNivel = null) }
 
-    fun guardarRegistro(onSuccess: () -> Unit) {
+    fun prepararEdicion(m: MedicionResponse) {
+        _registro.value = RegistroFormState(m.granja, m.punto, m.nivel.toString())
+    }
+
+    fun guardarRegistro(onSuccess: () -> Unit) = guardarMedicion(null, onSuccess)
+    fun guardarEdicion(id: Long, onSuccess: () -> Unit) = guardarMedicion(id, onSuccess)
+
+    private fun guardarMedicion(id: Long?, onSuccess: () -> Unit) {
         val f = _registro.value
         val eGranja = Validadores.granja(f.granja)
         val ePunto = Validadores.punto(f.punto)
@@ -116,7 +131,12 @@ class MedicionViewModel(
         ejecutarOperacion {
             val idsAntes = _alertasAbiertas.value.map { it.id }.toSet()
             try {
-                repository.insertar(MedicionRequest(f.granja.trim(), f.punto.trim(), nivel.valor))
+                if (id == null) repository.insertar(MedicionRequest(f.granja.trim(), f.punto.trim(), nivel.valor))
+                else {
+                    val original = _mediciones.value.firstOrNull { it.id == id } ?: repository.buscarPorId(id)
+                    repository.actualizar(id, MedicionRequest(f.granja.trim(), f.punto.trim(), nivel.valor,
+                        original.accionCorrectiva ?: "Ninguna aplicada"))
+                }
             } catch (e: HttpException) {
                 // El servidor valida también: sus mensajes se muestran junto a cada campo.
                 val detalles = if (e.code() == 400) e.errorApi()?.detalles.orEmpty() else emptyMap()
@@ -211,7 +231,8 @@ class MedicionViewModel(
     }
 
     private fun ejecutarOperacion(operacion: suspend () -> Unit) {
-        viewModelScope.launch {
+        if (operacionActual?.isActive == true) return
+        operacionActual = viewModelScope.launch {
             _cargando.value = true
             _error.value = null
             try {
@@ -242,7 +263,7 @@ class MedicionViewModel(
 }
 
 class MedicionViewModelFactory(
-    private val repository: MedicionRepository,
+    private val repository: FuenteMediciones,
     private val alertaRepository: AlertaRepository
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {

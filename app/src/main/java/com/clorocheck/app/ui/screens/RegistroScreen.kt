@@ -24,12 +24,14 @@ fun RegistroScreen(
     onPunto: (String) -> Unit,
     onNivel: (String) -> Unit,
     onGuardar: () -> Unit,
-    onVolver: () -> Unit
+    onVolver: () -> Unit,
+    titulo: String = "Registrar medición",
+    cargando: Boolean = false
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Registrar medición") },
+                title = { Text(titulo) },
                 navigationIcon = {
                     TextButton(onClick = onVolver) {
                         Text("Volver")
@@ -78,6 +80,7 @@ fun RegistroScreen(
 
             Button(
                 onClick = onGuardar,
+                enabled = !cargando,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Guardar medición")

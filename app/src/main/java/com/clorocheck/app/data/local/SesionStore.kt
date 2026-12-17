@@ -10,7 +10,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class Sesion(val token: String, val nombre: String, val email: String)
+data class Sesion(val token: String, val nombre: String, val email: String,
+    val id: Long = 0, val rol: com.clorocheck.app.model.Rol = com.clorocheck.app.model.Rol.OPERADOR)
 
 /** JWT cifrado con clave no exportable del Android Keystore; sin backup de SharedPreferences. */
 class SesionStore(context: Context) {
@@ -56,11 +57,14 @@ class SesionStore(context: Context) {
             return null
         }
         val cifrado = prefs.getString("token_cifrado", null) ?: return null
+        if (!prefs.contains("id") || !prefs.contains("rol")) { limpiar(); return null }
         return try {
             Sesion(
                 token = descifrar(cifrado),
                 nombre = prefs.getString("nombre", "").orEmpty(),
-                email = prefs.getString("email", "").orEmpty()
+                email = prefs.getString("email", "").orEmpty(),
+                id = prefs.getLong("id", 0),
+                rol = com.clorocheck.app.model.Rol.valueOf(prefs.getString("rol", "CONSULTOR")!!)
             )
         } catch (e: Exception) {
             prefs.edit().clear().apply()
@@ -73,6 +77,8 @@ class SesionStore(context: Context) {
             .putString("token_cifrado", cifrar(sesion.token))
             .putString("nombre", sesion.nombre)
             .putString("email", sesion.email)
+            .putLong("id", sesion.id)
+            .putString("rol", sesion.rol.name)
             .remove("token")
             .apply()
     }

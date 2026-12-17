@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.clorocheck.app.data.remote.MedicionResponse
@@ -34,10 +35,13 @@ fun DetalleScreen(
     onGuardarAccion: (String) -> Unit,
     onAdjuntarFoto: (Uri) -> Unit,
     onVolver: () -> Unit,
-    onEliminar: () -> Unit
+    onEliminar: () -> Unit,
+    puedeEscribir: Boolean = true,
+    puedeEliminar: Boolean = true,
+    onEditar: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    var fotoPendiente by remember { mutableStateOf<Uri?>(null) }
+    var fotoPendiente by rememberSaveable { mutableStateOf<Uri?>(null) }
     val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) fotoPendiente?.let(onAdjuntarFoto)
         fotoPendiente = null
@@ -83,7 +87,7 @@ fun DetalleScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onEliminar) {
+                    if (puedeEliminar) IconButton(onClick = onEliminar) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Eliminar medición",
@@ -118,6 +122,7 @@ fun DetalleScreen(
 
             CampoFormulario(
                 value = accion,
+                enabled = puedeEscribir,
                 onValueChange = {
                     accion = it
                     onAccionChange()
@@ -132,6 +137,7 @@ fun DetalleScreen(
 
             OutlinedButton(
                 onClick = { abrirCamara() },
+                enabled = puedeEscribir,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (medicion.fotoDisponible) "Cambiar fotografía" else "Tomar fotografía de la acción")
@@ -140,8 +146,10 @@ fun DetalleScreen(
                 Text("Fotografía adjuntada al servidor", color = MaterialTheme.colorScheme.primary)
             }
 
+            if (puedeEscribir) OutlinedButton(onClick = onEditar, modifier = Modifier.fillMaxWidth()) { Text("Editar medición") }
             Button(
                 onClick = { onGuardarAccion(accion) },
+                enabled = puedeEscribir,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Guardar observación")

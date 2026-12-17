@@ -23,7 +23,8 @@ fun MedicionesScreen(
     mediciones: List<MedicionResponse>,
     onRegistrar: () -> Unit,
     onVerDetalle: (Long) -> Unit,
-    onVolver: () -> Unit
+    onVolver: () -> Unit,
+    puedeRegistrar: Boolean = true
 ) {
     var granja by remember { mutableStateOf("") }
     var punto by remember { mutableStateOf("") }
@@ -54,7 +55,7 @@ fun MedicionesScreen(
                         Text("Volver") } }
             )
         },
-        floatingActionButton = { FloatingActionButton(onClick = onRegistrar) {
+        floatingActionButton = { if (puedeRegistrar) FloatingActionButton(onClick = onRegistrar) {
             Text("+")
             }
         }
