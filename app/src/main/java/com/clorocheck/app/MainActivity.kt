@@ -35,7 +35,10 @@ class MainActivity : ComponentActivity() {
         )[AuthViewModel::class.java]
 
         RetroFitInstance.tokenProvider = { authViewModel.sesion.value?.token }
-        RetroFitInstance.onSesionExpirada = { authViewModel.cerrarSesion() }
+        RetroFitInstance.onSesionExpirada = {
+            val tokenVencido = authViewModel.sesion.value?.token
+            runOnUiThread { if (authViewModel.sesion.value?.token == tokenVencido) authViewModel.cerrarSesion() }
+        }
 
         // --- Mediciones y alertas ---
         val medicionRepository = MedicionRepository(RetroFitInstance.medicionApi)
@@ -46,8 +49,21 @@ class MainActivity : ComponentActivity() {
             MedicionViewModelFactory(medicionRepository, alertaRepository)
         )[MedicionViewModel::class.java]
 
+        val borradorViewModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                @Suppress("UNCHECKED_CAST")
+                return com.clorocheck.app.ui.viewmodel.BorradorViewModel(
+                    com.clorocheck.app.data.repository.BorradorRepository(com.clorocheck.app.data.local.BorradorDb(applicationContext)),
+                    medicionRepository) as T
+            }
+        })[com.clorocheck.app.ui.viewmodel.BorradorViewModel::class.java]
+        val climaViewModel = ViewModelProvider(
+            this,
+            com.clorocheck.app.ui.viewmodel.ClimaViewModelFactory(
+                com.clorocheck.app.data.repository.ClimaRepository(RetroFitInstance.climaApi))
+        )[com.clorocheck.app.ui.viewmodel.ClimaViewModel::class.java]
         setContent {
-            CloroCheckApp(viewModel, authViewModel)
+            CloroCheckApp(viewModel, authViewModel, borradorViewModel, climaViewModel)
         }
     }
 
@@ -72,8 +88,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun CloroCheckApp(viewModel: MedicionViewModel, authViewModel: AuthViewModel) {
+fun CloroCheckApp(viewModel: MedicionViewModel, authViewModel: AuthViewModel, borradorViewModel: com.clorocheck.app.ui.viewmodel.BorradorViewModel, climaViewModel: com.clorocheck.app.ui.viewmodel.ClimaViewModel) {
     MaterialTheme {
-        AppNavigation(viewModel = viewModel, authViewModel = authViewModel)
+        AppNavigation(viewModel = viewModel, authViewModel = authViewModel, borradorViewModel = borradorViewModel, climaViewModel = climaViewModel)
     }
 }

@@ -43,12 +43,12 @@ import com.clorocheck.app.ui.viewmodel.AuthViewModel
 import com.clorocheck.app.ui.viewmodel.MedicionViewModel
 import com.clorocheck.app.util.NotificacionesAlerta
 
-private val RUTAS_AUTH = setOf("login", "crear_cuenta")
+private val RUTAS_AUTH = setOf("login", "crear_cuenta", "recuperar")
 private const val DURACION = 300
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppNavigation(viewModel: MedicionViewModel, authViewModel: AuthViewModel) {
+fun AppNavigation(viewModel: MedicionViewModel, authViewModel: AuthViewModel, borradorViewModel: com.clorocheck.app.ui.viewmodel.BorradorViewModel, climaViewModel: com.clorocheck.app.ui.viewmodel.ClimaViewModel) {
 
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -60,7 +60,10 @@ fun AppNavigation(viewModel: MedicionViewModel, authViewModel: AuthViewModel) {
     val registro by viewModel.registro.collectAsStateWithLifecycle()
     val erroresAccion by viewModel.erroresAccion.collectAsStateWithLifecycle()
 
+    val clima by climaViewModel.estado.collectAsStateWithLifecycle()
     val sesion by authViewModel.sesion.collectAsStateWithLifecycle()
+    val rol = sesion?.rol
+    val puedeEscribir = rol?.puedeEscribir == true
     val formLogin by authViewModel.login.collectAsStateWithLifecycle()
     val formCuenta by authViewModel.cuenta.collectAsStateWithLifecycle()
     val inicial = remember { if (authViewModel.sesion.value != null) "inicio" else "login" }
@@ -85,10 +88,13 @@ fun AppNavigation(viewModel: MedicionViewModel, authViewModel: AuthViewModel) {
     }
 
     // Sesión iniciada → cargar datos y salir de login. Sesión cerrada o vencida → volver a login.
-    LaunchedEffect(sesion) {
+    LaunchedEffect(sesion?.id) {
+        borradorViewModel.abrir(sesion?.id)
+        viewModel.limpiar()
         val ruta = navController.currentDestination?.route
         if (sesion != null) {
             viewModel.cargarDatos()
+            climaViewModel.cargar()
             if (ruta in RUTAS_AUTH) {
                 navController.navigate("inicio") { popUpTo(0) { inclusive = true } }
             }
@@ -193,7 +199,8 @@ fun AppNavigation(viewModel: MedicionViewModel, authViewModel: AuthViewModel) {
                         onEmail = authViewModel::onLoginEmail,
                         onPassword = authViewModel::onLoginPassword,
                         onIngresar = authViewModel::iniciarSesion,
-                        onCrearCuenta = { navController.navigate("crear_cuenta") }
+                        onCrearCuenta = { navController.navigate("crear_cuenta") },
+                        onRecuperar = { navController.navigate("recuperar") }
                     )
                 }
 
@@ -209,6 +216,16 @@ fun AppNavigation(viewModel: MedicionViewModel, authViewModel: AuthViewModel) {
                     )
                 }
 
+                composable("recuperar") { GestionCuentaScreen(authViewModel, false, { navController.popBackStack() }) }
+                composable("perfil") {
+                    if (sesion != null) GestionCuentaScreen(authViewModel, true, { navController.popBackStack() }, { navController.navigate("usuarios") })
+                }
+                composable("usuarios") {
+                    if (rol?.administraUsuarios == true) UsuariosScreen(authViewModel) { navController.popBackStack() }
+                }
+                composable("borradores") {
+                    if (puedeEscribir) BorradoresScreen(borradorViewModel, { navController.popBackStack() }, { viewModel.refrescarTrasBorrador() })
+                }
                 composable("inicio") {
                     InicioScreen(
                         mediciones = mediciones,
@@ -216,22 +233,30 @@ fun AppNavigation(viewModel: MedicionViewModel, authViewModel: AuthViewModel) {
                             navController.navigate("mediciones")
                         },
                         onRegistrar = {
+                            viewModel.limpiarFormularioRegistro()
                             navController.navigate("registro")
                         },
-                        totalAlertasAbiertas = alertas.size
+                        totalAlertasAbiertas = alertas.size,
+                        puedeRegistrar = puedeEscribir, rol = rol?.name.orEmpty(),
+                        onPerfil = { navController.navigate("perfil") },
+                        onBorradores = { navController.navigate("borradores") },
+                        clima = clima,
+                        onActualizarClima = { climaViewModel.cargar() }
                     )
                 }
 
                 composable("alertas") {
-                    AlertasScreen(viewModel = viewModel)
+                    AlertasScreen(viewModel = viewModel, puedeEscribir = puedeEscribir, puedeCerrar = rol?.puedeCerrar == true)
                 }
 
                 composable("mediciones") {
                     MedicionesScreen(
                         mediciones = mediciones,
                         onRegistrar = {
+                            viewModel.limpiarFormularioRegistro()
                             navController.navigate("registro")
                         },
+                        puedeRegistrar = puedeEscribir,
                         onVerDetalle = { id ->
                             navController.navigate("detalle/$id")
                         },
@@ -242,7 +267,8 @@ fun AppNavigation(viewModel: MedicionViewModel, authViewModel: AuthViewModel) {
                 }
 
                 composable("registro") {
-                    RegistroScreen(
+                    if (puedeEscribir) RegistroScreen(
+                        cargando = cargando,
                         form = registro,
                         onGranja = viewModel::onGranja,
                         onPunto = viewModel::onPunto,
@@ -261,6 +287,13 @@ fun AppNavigation(viewModel: MedicionViewModel, authViewModel: AuthViewModel) {
                     )
                 }
 
+                composable("editar/{medicionId}", arguments = listOf(navArgument("medicionId") { type = NavType.LongType })) { entrada ->
+                    val id = entrada.arguments?.getLong("medicionId")
+                    if (puedeEscribir && id != null) RegistroScreen(
+                        form = registro, onGranja = viewModel::onGranja, onPunto = viewModel::onPunto, onNivel = viewModel::onNivel,
+                        onGuardar = { viewModel.guardarEdicion(id) { navController.popBackStack() } },
+                        onVolver = { viewModel.limpiarFormularioRegistro(); navController.popBackStack() }, titulo = "Editar medición", cargando = cargando)
+                }
                 composable(
                     route = "detalle/{medicionId}",
                     arguments = listOf(
@@ -281,6 +314,8 @@ fun AppNavigation(viewModel: MedicionViewModel, authViewModel: AuthViewModel) {
                         val clave = "medicion-${medicion.id}"
                         DetalleScreen(
                             medicion = medicion,
+                            puedeEscribir = puedeEscribir, puedeEliminar = rol?.puedeEliminar == true,
+                            onEditar = { viewModel.prepararEdicion(medicion); navController.navigate("editar/${medicion.id}") },
                             errorAccion = erroresAccion[clave],
                             onAccionChange = { viewModel.limpiarErrorAccion(clave) },
                             onGuardarAccion = { accion ->
