@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -50,15 +51,18 @@ public class AlertaController {
     }
 
     @PatchMapping("/{id}/accion")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'SUPERVISOR', 'OPERADOR')")
     public AlertaResponse actualizarAccion(@PathVariable Long id, @Valid @RequestBody ActualizarAccionRequest request) {
         return service.actualizarAccion(id, request);
     }
 
     @PatchMapping("/{id}/cerrar")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'SUPERVISOR')")
     public AlertaResponse cerrar(@PathVariable Long id) { return service.cerrar(id); }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public void eliminar(@PathVariable Long id) { service.eliminar(id); }
 
     @DeleteMapping("/medicion/{medicionId}")

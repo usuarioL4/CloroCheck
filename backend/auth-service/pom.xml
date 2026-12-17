@@ -15,7 +15,7 @@
     <artifactId>auth-service</artifactId>
     <version>1.0.0</version>
     <name>auth-service</name>
-    <description>Registro e inicio de sesion. Emite el JWT que usan los demas servicios.</description>
+    <description>Autenticación, roles, perfiles y recuperación de contraseñas para CloroCheck.</description>
 
     <properties>
         <java.version>21</java.version>

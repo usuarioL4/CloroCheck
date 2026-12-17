@@ -1,5 +1,6 @@
 package com.clorocheck.auth.security;
 
+import com.clorocheck.auth.model.Rol;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,10 +27,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String header = req.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
-            jwtService.validar(header.substring(7).trim()).ifPresent(claims ->
-                    SecurityContextHolder.getContext().setAuthentication(
-                            new UsernamePasswordAuthenticationToken(
-                                    claims.getSubject(), null, List.of(new SimpleGrantedAuthority("ROLE_USER")))));
+            jwtService.validar(header.substring(7).trim()).ifPresent(claims -> {
+                String rolClaim = claims.get("rol", String.class);
+                String autoridad;
+                try {
+                    autoridad = "ROLE_" + (rolClaim == null ? Rol.OPERADOR.name() : Rol.valueOf(rolClaim).name());
+                } catch (IllegalArgumentException ex) {
+                    return; // A signed token with an unknown role is not trusted.
+                }
+                SecurityContextHolder.getContext().setAuthentication(
+                        new UsernamePasswordAuthenticationToken(
+                                claims.getSubject(), null, List.of(new SimpleGrantedAuthority(autoridad))));
+            });
         }
         chain.doFilter(req, res);
     }

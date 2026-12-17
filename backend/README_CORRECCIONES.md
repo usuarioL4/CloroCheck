@@ -38,7 +38,7 @@ En Android, abrir el detalle de una medición, pulsar **Tomar fotografía de la 
 
 ## Pruebas sugeridas / automatizadas
 
-`docker compose exec medicion-service ...` no ejecuta Maven: la imagen final contiene JRE solamente. Para correr JUnit, usar Maven en `backend/medicion-service` y `backend/alerta-service`: `mvn test` (JDK 21).
+`docker compose exec medicion-service ...` no ejecuta Maven: las imágenes finales contienen JRE solamente. Para correr JUnit, usar Maven con JDK 21 desde cada carpeta: `backend/auth-service`, `backend/medicion-service` y `backend/alerta-service` (`mvn test`). En auth-service se añadieron pruebas para emisión, hash, expiración, consumo y rechazo de códigos inválidos.
 
 Prueba manual mínima:
 
@@ -56,3 +56,38 @@ Prueba manual mínima:
 - Prueba real en Android Studio y con Docker; no se ha podido compilar ni ejecutar aquí.
 - La pauta también exige API externa independiente, cobertura del 80% de código lógico Android, APK firmado y evidencias Git/Trello.
 - Seguridad de producción: TLS, validación fuerte del origen de la comunicación interna, secretos por entorno, rotación de claves y reconciliación asincrónica de eventos.
+
+## Autenticación, roles y recuperación de contraseña
+
+`auth-service` expone los endpoints que consume Android:
+
+- `POST /api/v1/auth/register` y `POST /api/v1/auth/login`: nuevas cuentas reciben `OPERADOR`; el JWT lleva el claim firmado `rol`.
+- `GET /api/v1/auth/me` y `PUT /api/v1/auth/perfil`: consulta y edición de perfil. La edición exige la contraseña actual y devuelve un JWT nuevo.
+- `GET /api/v1/auth/usuarios` y `PATCH /api/v1/auth/usuarios/{id}/rol`: administración restringida al rol `ADMINISTRADOR`.
+- `POST /api/v1/auth/usuarios/{id}/codigo`: un administrador emite un código de recuperación para una cuenta no administradora. Se generan 24 bytes aleatorios, se persiste solamente SHA-256, se devuelve el código una sola vez y vence a los 15 minutos.
+- `POST /api/v1/auth/reset-password`: endpoint público que exige correo, código vigente y una contraseña válida. Compara el hash en tiempo constante, actualiza con BCrypt e invalida el código. Una respuesta exitosa es HTTP 204.
+
+### Administrador fijo para pruebas académicas
+
+El `auth-service` crea automáticamente esta cuenta al iniciar, sin configurar variables adicionales ni editar `.env`:
+
+- **Correo:** `admin@clorocheck.cl`
+- **Contraseña:** `CloroCheckAdmin2026!`
+
+En cada inicio, el bootstrap garantiza que esa cuenta tenga el rol `ADMINISTRADOR` y restaura la contraseña fija si fue modificada. Esto es deliberado para facilitar las demostraciones y recuperar el acceso durante las pruebas. **Las credenciales son públicas y exclusivamente académicas: no desplegar este backend en Internet ni reutilizar esta contraseña en producción.**
+
+El archivo `.env` solo contiene `JWT_SECRET` e `INTERNAL_SERVICE_KEY`; el administrador no depende de variables de entorno.
+
+Ejemplo de arranque desde `backend/`:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+# Cambia JWT_SECRET e INTERNAL_SERVICE_KEY para tu entorno local.
+docker compose up -d --build
+docker compose logs --tail=80 auth-service
+```
+
+Los tres servicios leen el claim `rol` del JWT. `CONSULTOR` no puede crear/editar mediciones; solo `ADMINISTRADOR` puede eliminar; `ADMINISTRADOR` y `SUPERVISOR` pueden cerrar alertas. Los cambios de rol aplican al volver a iniciar sesión, ya que los JWT existentes conservan el claim hasta que expiran.
+
+Limitaciones deliberadas de esta versión académica: el código se entrega fuera de la app después de verificar identidad (no se envía correo/SMS), no hay rate limiting ni revocación inmediata de JWT después de cambiar contraseña; usa HTTPS y añade controles de abuso antes de un despliegue público.
