@@ -1,4 +1,6 @@
 package com.clorocheck.auth.dto;
 
-public record UsuarioResponse(Long id, String nombre, String email) {
+import com.clorocheck.auth.model.Rol;
+
+public record UsuarioResponse(Long id, String nombre, String email, Rol rol) {
 }

@@ -1,5 +1,6 @@
 package com.clorocheck.auth.security;
 
+import com.clorocheck.auth.model.Rol;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -25,12 +26,13 @@ public class JwtService {
         this.expiracionMs = expiracionMs;
     }
 
-    public String generar(Long id, String email, String nombre) {
+    public String generar(Long id, String email, String nombre, Rol rol) {
         Date ahora = new Date();
         return Jwts.builder()
                 .subject(email)
                 .claim("uid", id)
                 .claim("nombre", nombre)
+                .claim("rol", rol.name())
                 .issuedAt(ahora)
                 .expiration(new Date(ahora.getTime() + expiracionMs))
                 .signWith(key)

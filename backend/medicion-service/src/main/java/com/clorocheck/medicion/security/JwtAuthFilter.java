@@ -28,9 +28,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             jwtService.validar(header.substring(7).trim()).ifPresent(claims -> {
                 if (claims.get("uid") instanceof Number uid) {
+                    String rolClaim = claims.get("rol", String.class);
+                    String autoridad;
+                    try {
+                        autoridad = "ROLE_" + (rolClaim == null ? "OPERADOR" :
+                                com.clorocheck.medicion.security.RolToken.validar(rolClaim));
+                    } catch (IllegalArgumentException ex) {
+                        return;
+                    }
                     SecurityContextHolder.getContext().setAuthentication(
                             new UsernamePasswordAuthenticationToken(
-                                    uid.longValue(), null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+                                    uid.longValue(), null, List.of(new SimpleGrantedAuthority(autoridad))));
                 }
             });
         }
