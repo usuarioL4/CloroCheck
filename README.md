@@ -7,11 +7,9 @@
 
 | Nombre completo | Rol / aportes |
 |---|---|
-| **[COMPLETAR: nombre y apellidos]** | Único integrante: app Android, microservicios, pruebas, firma del APK y documentación |
+| **[COMPLETAR: Jerson pedreros ** | Único integrante: app Android, microservicios, pruebas, firma del APK y documentación |
 
-- Repositorio GitHub: **[COMPLETAR: URL del repositorio público]**
-- Tablero Trello: **[COMPLETAR: URL del tablero]**
-
+- Repositorio GitHub: **[https://github.com/usuarioL4/CloroCheck]**
 App Android (Kotlin + Jetpack Compose) para registrar mediciones de cloro y gestionar alertas, con un backend de microservicios Spring Boot (Java 21, Maven, JWT, Swagger, H2) que se levanta con Docker Compose.
 
 ## Funcionalidades
@@ -157,7 +155,6 @@ cd backend/medicion-service && mvn test  # idem en alerta-service y auth-service
 ```
 
 La cobertura se mide sobre la **lógica** (ViewModels, repositorios, validaciones y modelo), que es donde la pauta pide las pruebas. Quedan fuera la UI Compose, el tema, la navegación y las clases que dependen del framework Android (`SesionStore`, `BorradorDb`, notificaciones).
-**Cobertura medida: [COMPLETAR con el % del reporte JaCoCo]**
 
 ## Cambios adicionales (corrección de retroalimentación)
 
@@ -170,10 +167,4 @@ La cobertura se mide sobre la **lógica** (ViewModels, repositorios, validacione
 ## Avance EFT
 
 Consulta [GUIA_EFT.md](GUIA_EFT.md) para la configuración de administrador, la explicación de MVVM, persistencia, roles, recuperación, pruebas y pasos de demostración. El registro público crea OPERADOR. La base local SQLite guarda borradores por usuario.
-
-## Evidencia de trabajo colaborativo
-
-- Historial de commits: **[COMPLETAR: URL de /commits]** (commits por persona).
-- Planificación en Trello: **[COMPLETAR: URL]** (tarjetas por funcionalidad).
-
 > Los rangos de cloro deben validarse contra los requisitos aplicables antes de uso real. Para producción: HTTPS y un `JWT_SECRET` propio.
